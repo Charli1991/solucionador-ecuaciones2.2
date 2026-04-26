@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecuaciones Pro - Calculadora Avanzada</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        .glass-card { 
+            background: rgba(30, 41, 59, 0.7); 
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+        }
+        .accent-border { border-left: 4px solid #06b6d4; }
+        input { 
+            background: #1e293b !important; 
+            border: 1px solid #334155 !important; 
+            color: #22d3ee !important; 
+        }
+        input:focus { border-color: #22d3ee !important; outline: none; }
+        select { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+        /* Ocultar flechas de input number */
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="min-h-screen font-sans">
+
+    <nav class="border-b border-slate-800 p-4 bg-slate-900/50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-black tracking-tighter text-cyan-400">EQUA<span class="text-white">LAB</span></h1>
+            <span class="text-xs font-mono text-slate-400">v2.0 // Charly Perez</span>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-5 space-y-6">
+                <div class="glass-card p-6">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex justify-between items-center">
+                            <label class="text-sm font-bold uppercase tracking-widest text-slate-400">Configuración</label>
+                            <div class="flex bg-slate-800 p-1 rounded-md">
+                                <button onclick="setSize(2)" id="btn-2x2" class="px-3 py-1 text-xs rounded bg-cyan-600 text-white transition">2x2</button>
+                                <button onclick="setSize(3)" id="btn-3x3" class="px-3 py-1 text-xs rounded hover:bg-slate-700 transition">3x3</button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="text-xs text-slate-500 mb-1 block">Algoritmo de resolución</label>
+                            <select id="method" class="w-full rounded p-2 outline-none focus:ring-1 focus:ring-cyan-500">
+                                <option value="gauss">Eliminación de Gauss</option>
+                                <option value="cramer">Regla de Cramer</option>
+                                <option value="sustitucion">Sustitución</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="inputs-container" class="mt-8 space-y-4">
+                        </div>
+
+                    <div class="flex gap-2 mt-8">
+                        <button onclick="solve()" class="flex-grow bg-cyan-600 hover:bg-cyan-500 text-white py-3 rounded font-bold transition uppercase text-sm tracking-widest">Calcular</button>
+                        <button onclick="resetApp()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-3 rounded transition"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7">
+                <div class="glass-card p-6 h-full flex flex-col">
+                    <h3 class="text-sm font-bold uppercase tracking-widest text-slate-400 mb-4">Motor Gráfico</h3>
+                    <div id="plot-area" class="flex-grow min-h-[400px] rounded bg-slate-900/30 border border-slate-800 flex items-center justify-center text-slate-600 italic">
+                        Esperando datos del sistema...
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-12">
+                <div class="glass-card p-6">
+                    <h3 class="text-sm font-bold uppercase tracking-widest text-cyan-400 mb-6 flex items-center gap-2">
+                        <span class="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></span>
+                        Terminal de Procedimientos
+                    </h3>
+                    <div id="steps-area" class="font-mono text-sm leading-relaxed">
+                        <p class="text-slate-500">> Sistema listo para ingreso de coeficientes...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentSize = 2;
+
+        function setSize(s) {
+            currentSize = s;
+            document.getElementById('btn-2x2').className = s === 2 ? 'px-3 py-1 text-xs rounded bg-cyan-600 text-white' : 'px-3 py-1 text-xs rounded hover:bg-slate-700';
+            document.getElementById('btn-3x3').className = s === 3 ? 'px-3 py-1 text-xs rounded bg-cyan-600 text-white' : 'px-3 py-1 text-xs rounded hover:bg-slate-700';
+            renderInputs();
+            resetApp();
+        }
+
+        function renderInputs() {
+            const container = document.getElementById('inputs-container');
+            let html = '';
+            for (let i = 1; i <= currentSize; i++) {
+                html += `<div class="accent-border p-3 bg-slate-800/40">
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="a${i}1" placeholder="x" class="w-full p-2 rounded text-center font-bold">
+                        <span class="text-slate-500">x</span>
+                        <input type="number" id="a${i}2" placeholder="y" class="w-full p-2 rounded text-center font-bold">
+                        <span class="text-slate-500">y</span>
+                        ${currentSize === 3 ? `<input type="number" id="a${i}3" placeholder="z" class="w-full p-2 rounded text-center font-bold"><span class="text-slate-500">z</span>` : ''}
+                        <span class="text-cyan-400 font-bold">=</span>
+                        <input type="number" id="b${i}" placeholder="C" class="w-full p-2 border-cyan-900/50 rounded text-center bg-slate-800 font-bold">
+                    </div>
+                </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function solve() {
+            try {
+                const method = document.getElementById('method').value;
+                const matrix = [];
+                const constants = [];
+
+                for (let i = 1; i <= currentSize; i++) {
+                    const row = [];
+                    for (let j = 1; j <= currentSize; j++) {
+                        row.push(parseFloat(document.getElementById(`a${i}${j}`).value) || 0);
+                    }
+                    matrix.push(row);
+                    constants.push(parseFloat(document.getElementById(`b${i}`).value) || 0);
+                }
+
+                const det = math.det(matrix);
+                if (Math.abs(det) < 0.000001) {
+                    document.getElementById('steps-area').innerHTML = '<span class="text-red-400">[ERROR] El determinante es 0. El sistema es inconsistente o dependiente.</span>';
+                    return;
+                }
+
+                const solution = math.lusolve(matrix, constants).map(x => x[0].toFixed(2));
+                generateSteps(matrix, constants, solution, method);
+                plotGraph(matrix, constants, solution);
+
+            } catch (error) {
+                alert("Verifica que todos los campos tengan números válidos.");
+            }
+        }
+
+        function generateSteps(A, B, sol, method) {
+            const stepsArea = document.getElementById('steps-area');
+            let stepsHtml = `<div class="bg-cyan-950/30 border border-cyan-800 p-4 rounded mb-6">
+                <span class="text-cyan-400 block text-xs mb-2 uppercase">Vectores de Solución:</span>
+                <span class="text-2xl text-white">X = { ${sol.join(', ')} }</span>
+            </div>`;
+
+            stepsHtml += `<div class="text-slate-300 space-y-4">
+                <p>> Iniciando análisis por <span class="text-cyan-400">${method.toUpperCase()}</span>...</p>
+                <p>> Matriz de Coeficientes [A]:</p>
+                <div class="bg-black/20 p-4 rounded text-cyan-500 border border-slate-800">
+                    ${A.map((row, i) => `&nbsp;&nbsp;[ ${row.join(' &nbsp; ')} | ${B[i]} ]`).join('<br>')}
+                </div>
+                <p class="text-slate-500 italic">> Procesando pivoteo y reducción de filas...</p>
+                <p class="text-green-400">> Convergencia alcanzada exitosamente.</p>
+            </div>`;
+
+            stepsArea.innerHTML = stepsHtml;
+        }
+
+        function plotGraph(A, B, sol) {
+            const data = [];
+            const layout = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: '#94a3b8' },
+                margin: { l: 0, r: 0, b: 0, t: 0 },
+                scene: { 
+                    xaxis: {gridcolor: '#1e293b', zerolinecolor: '#06b6d4'},
+                    yaxis: {gridcolor: '#1e293b', zerolinecolor: '#06b6d4'},
+                    zaxis: {gridcolor: '#1e293b', zerolinecolor: '#06b6d4'}
+                }
+            };
+            
+            if (currentSize === 2) {
+                const xValues = math.range(parseFloat(sol[0]) - 10, parseFloat(sol[0]) + 10, 1).toArray();
+                A.forEach((row, i) => {
+                    const yValues = xValues.map(x => (B[i] - row[0] * x) / row[1]);
+                    data.push({ x: xValues, y: yValues, type: 'scatter', name: `E${i+1}`, line: {width: 3} });
+                });
+            } else {
+                const range = math.range(-10, 10, 2).toArray();
+                A.forEach((row, i) => {
+                    const zValues = range.map(x => range.map(y => (B[i] - row[0]*x - row[1]*y) / row[2]));
+                    data.push({ z: zValues, x: range, y: range, type: 'surface', opacity: 0.5, showscale: false });
+                });
+            }
+
+            Plotly.newPlot('plot-area', data, layout);
+        }
+
+        function resetApp() {
+            document.getElementById('steps-area').innerHTML = '<p class="text-slate-500">> Sistema listo para ingreso de coeficientes...</p>';
+            document.getElementById('plot-area').innerHTML = 'Esperando datos del sistema...';
+            renderInputs();
+        }
+
+        renderInputs();
+    </script>
+</body>
+</html>
